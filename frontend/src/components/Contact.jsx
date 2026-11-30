@@ -1,6 +1,10 @@
 import { useState } from "react";
 import "./Contact.css";
 
+const API_URL = (
+  import.meta.env.VITE_API_URL || "http://localhost:5000"
+).replace(/\/$/, "");
+
 function Contact() {
   const [formData, setFormData] = useState({
     name: "",
@@ -21,11 +25,10 @@ function Contact() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-
     setLoading(true);
 
     try {
-      const res = await fetch("http://localhost:5000/api/contact", {
+      const res = await fetch(`${API_URL}/api/contact`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -35,7 +38,7 @@ function Contact() {
 
       const data = await res.json();
 
-      if (data.success) {
+      if (res.ok && data.success) {
         alert("✅ Inquiry Sent Successfully!");
 
         setFormData({
@@ -46,14 +49,14 @@ function Contact() {
           message: "",
         });
       } else {
-        alert(data.message);
+        alert(data.message || "Unable to submit inquiry.");
       }
     } catch (err) {
-      console.error(err);
-      alert("Server Error");
+      console.error("Contact Form Error:", err);
+      alert("Server Error. Please try again later.");
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   };
 
   return (
@@ -76,7 +79,6 @@ function Contact() {
 
       <div className="contact-right">
         <form onSubmit={handleSubmit}>
-
           <input
             type="text"
             name="name"
@@ -122,10 +124,9 @@ function Contact() {
             required
           ></textarea>
 
-          <button type="submit">
+          <button type="submit" disabled={loading}>
             {loading ? "Sending..." : "Send Inquiry"}
           </button>
-
         </form>
       </div>
     </section>

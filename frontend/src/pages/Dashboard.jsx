@@ -1,8 +1,8 @@
-
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
+import { io } from "socket.io-client";
 
 import Sidebar from "../components/Sidebar";
 import DashboardCards from "../components/DashboardCards";
@@ -12,13 +12,9 @@ import SearchBar from "../components/SearchBar";
 import EnquiryTable from "../components/EnquiryTable";
 import EnquiryModal from "../components/EnquiryModal";
 
-import StatsCard from "../components/StatsCard";
-import ServiceStats from "../components/ServiceStats";
-import RecentActivity from "../components/RecentActivity";
-
-import { io } from "socket.io-client";
-
-const socket = io("http://localhost:5000");
+const API_URL = (
+  import.meta.env.VITE_API_URL || "http://localhost:5000"
+).replace(/\/$/, "");
 
 function Dashboard() {
   const navigate = useNavigate();
@@ -27,73 +23,88 @@ function Dashboard() {
   const [search, setSearch] = useState("");
   const [selectedContact, setSelectedContact] = useState(null);
 
-  useEffect(() => {
-  const token = localStorage.getItem("token");
-
-  if (!token) {
-    navigate("/admin", { replace: true });
-    return;
-  }
-
-  fetchContacts();
-
-  socket.on("connect", () => {
-    console.log("🟢 Socket Connected:", socket.id);
-  });
-
-  socket.on("newEnquiry", (data) => {
-    console.log("🔔 Event Received:", data);
-
-    alert(`New Enquiry: ${data.name}`);
-
-    fetchContacts();
-  });
-
-  return () => {
-    socket.off("newEnquiry");
-  };
-}, [navigate]);
-  
   const fetchContacts = async () => {
     try {
-const token = localStorage.getItem("token");
+      const token = localStorage.getItem("token");
 
-const res = await fetch("http://localhost:5000/api/contact", {
-  headers: {
-    Authorization: `Bearer ${token}`,
-  },
-});      const data = await res.json();
+      const res = await fetch(`${API_URL}/api/contact`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
-      if (data.success) {
-        setContacts(data.contacts);
+      const data = await res.json();
+
+      if (res.status === 401 || res.status === 403) {
+        localStorage.removeItem("token");
+        navigate("/admin", { replace: true });
+        return;
+      }
+
+      if (res.ok && data.success) {
+        setContacts(data.contacts || []);
+      } else {
+        console.error("Fetch Contacts Error:", data.message);
       }
     } catch (error) {
-      console.log(error);
+      console.error("Fetch Contacts Error:", error);
     }
   };
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      navigate("/admin", { replace: true });
+      return;
+    }
+
+    fetchContacts();
+
+    const socket = io(API_URL);
+
+    socket.on("connect", () => {
+      console.log("🟢 Socket Connected:", socket.id);
+    });
+
+    socket.on("connect_error", (error) => {
+      console.error("Socket Connection Error:", error.message);
+    });
+
+    socket.on("newEnquiry", (data) => {
+      console.log("🔔 New Enquiry:", data);
+      alert(`New Enquiry: ${data.name}`);
+      fetchContacts();
+    });
+
+    return () => {
+      socket.off("newEnquiry");
+      socket.disconnect();
+    };
+  }, [navigate]);
 
   const updateStatus = async (id, status) => {
     try {
       const token = localStorage.getItem("token");
 
-const res = await fetch(
-  `http://localhost:5000/api/contact/${id}`,
-  {
-    method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({ status }),
-  }
-);
+      const res = await fetch(`${API_URL}/api/contact/${id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ status }),
+      });
+
       const data = await res.json();
 
-      if (data.success) {
+      if (res.ok && data.success) {
         fetchContacts();
+      } else {
+        alert(data.message || "Unable to update status.");
       }
     } catch (error) {
-      console.log(error);
+      console.error("Update Status Error:", error);
     }
   };
 
@@ -103,24 +114,23 @@ const res = await fetch(
     try {
       const token = localStorage.getItem("token");
 
-const res = await fetch(
-  `http://localhost:5000/api/contact/${id}`,
-  {
-    method: "DELETE",
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  }
-);
+      const res = await fetch(`${API_URL}/api/contact/${id}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
       const data = await res.json();
 
-      if (data.success) {
+      if (res.ok && data.success) {
         alert("Deleted Successfully");
         fetchContacts();
+      } else {
+        alert(data.message || "Unable to delete enquiry.");
       }
     } catch (error) {
-      console.log(error);
+      console.error("Delete Contact Error:", error);
     }
   };
 
@@ -187,13 +197,12 @@ const res = await fetch(
 
   const filteredContacts = contacts.filter(
     (item) =>
-      item.name
-        .toLowerCase()
-        .includes(search.toLowerCase()) ||
+      item.name.toLowerCase().includes(search.toLowerCase()) ||
       item.phone.includes(search) ||
       item.service.includes(search)
   );
-    return (
+
+  return (
     <>
       <Sidebar />
 

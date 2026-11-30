@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import Sidebar from "../components/Sidebar";
 
+const API_URL = (
+  import.meta.env.VITE_API_URL || "http://localhost:5000"
+).replace(/\/$/, "");
+
 function Testimonials() {
   const [testimonials, setTestimonials] = useState([]);
 
@@ -13,17 +17,14 @@ function Testimonials() {
 
   const fetchTestimonials = async () => {
     try {
-      const res = await fetch(
-        "http://localhost:5000/api/testimonials"
-      );
-
+      const res = await fetch(`${API_URL}/api/testimonials`);
       const data = await res.json();
 
-      if (data.success) {
-        setTestimonials(data.testimonials);
+      if (res.ok && data.success) {
+        setTestimonials(data.testimonials || []);
       }
     } catch (error) {
-      console.log(error);
+      console.error("Fetch Testimonials Error:", error);
     }
   };
 
@@ -35,16 +36,22 @@ function Testimonials() {
     e.preventDefault();
 
     try {
-      await fetch(
-        "http://localhost:5000/api/testimonials",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(form),
-        }
-      );
+      const res = await fetch(`${API_URL}/api/testimonials`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(form),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || !data.success) {
+        alert(data.message || "Unable to add testimonial.");
+        return;
+      }
+
+      alert("Testimonial Added Successfully!");
 
       setForm({
         name: "",
@@ -55,7 +62,8 @@ function Testimonials() {
 
       fetchTestimonials();
     } catch (error) {
-      console.log(error);
+      console.error("Add Testimonial Error:", error);
+      alert("Server Error");
     }
   };
 
@@ -63,16 +71,21 @@ function Testimonials() {
     if (!window.confirm("Delete testimonial?")) return;
 
     try {
-      await fetch(
-        `http://localhost:5000/api/testimonials/${id}`,
-        {
-          method: "DELETE",
-        }
-      );
+      const res = await fetch(`${API_URL}/api/testimonials/${id}`, {
+        method: "DELETE",
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || !data.success) {
+        alert(data.message || "Unable to delete testimonial.");
+        return;
+      }
 
       fetchTestimonials();
     } catch (error) {
-      console.log(error);
+      console.error("Delete Testimonial Error:", error);
+      alert("Server Error");
     }
   };
 
@@ -112,10 +125,7 @@ function Testimonials() {
               placeholder="Customer Name"
               value={form.name}
               onChange={(e) =>
-                setForm({
-                  ...form,
-                  name: e.target.value,
-                })
+                setForm({ ...form, name: e.target.value })
               }
               style={{
                 width: "100%",
@@ -131,10 +141,7 @@ function Testimonials() {
               placeholder="Company"
               value={form.company}
               onChange={(e) =>
-                setForm({
-                  ...form,
-                  company: e.target.value,
-                })
+                setForm({ ...form, company: e.target.value })
               }
               style={{
                 width: "100%",
@@ -151,10 +158,7 @@ function Testimonials() {
               max="5"
               value={form.rating}
               onChange={(e) =>
-                setForm({
-                  ...form,
-                  rating: e.target.value,
-                })
+                setForm({ ...form, rating: e.target.value })
               }
               style={{
                 width: "100%",
@@ -170,10 +174,7 @@ function Testimonials() {
               placeholder="Review Message"
               value={form.message}
               onChange={(e) =>
-                setForm({
-                  ...form,
-                  message: e.target.value,
-                })
+                setForm({ ...form, message: e.target.value })
               }
               style={{
                 width: "100%",
@@ -217,19 +218,12 @@ function Testimonials() {
               }}
             >
               <h3>{item.name}</h3>
-
               <p>{item.company}</p>
-
-              <p>
-                {"⭐".repeat(item.rating)}
-              </p>
-
+              <p>{"⭐".repeat(item.rating)}</p>
               <p>{item.message}</p>
 
               <button
-                onClick={() =>
-                  deleteTestimonial(item._id)
-                }
+                onClick={() => deleteTestimonial(item._id)}
                 style={{
                   background: "#ef4444",
                   color: "#fff",
